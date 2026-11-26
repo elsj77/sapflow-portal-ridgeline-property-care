@@ -1,0 +1,19 @@
+{
+  "_comment": "Generic tenant portal shell. Everything tenant-specific comes from config.json at build time; nothing about any one tenant is hardcoded here. The page fetches nothing about a customer until portalGate returns allow.",
+  "tenant": {
+    "slug": "ridgeline-property-care",
+    "display_name": "Ridgeline Property Care",
+    "tagline": "Year-round property care for the Fraser Valley: lawn programs, landscaping and snow...",
+    "logo_url": "https://elsj77.github.io/sapflow-portal-demo-site/logo.png",
+    "primary_color": "#1d4ed8",
+    "accent_color": "#f97316",
+    "support_email": "hello@ridgeline-property-care.test",
+    "support_phone": "+1 555 018 2245"
+  },
+  "gate": {
+    "url": "https://sincere-sap-flow-pro.base44.app/functions/portalGate",
+    "fail_closed": true,
+    "tenant": "ridgeline-property-care"
+  },
+  "season": "snow"
+}
