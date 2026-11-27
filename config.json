@@ -13,7 +13,19 @@
   "gate": {
     "url": "https://sincere-sap-flow-pro.base44.app/functions/portalGate",
     "fail_closed": true,
-    "tenant": "ridgeline-property-care"
+    "tenant": "ridgeline-property-care",
+    "accept_url": "https://sincere-sap-flow-pro.base44.app/functions/portalAccept",
+    "pay_url": "https://sincere-sap-flow-pro.base44.app/functions/portalPayment",
+    "addon_url": "https://sincere-sap-flow-pro.base44.app/functions/portalAddon",
+    "book_url": "https://sincere-sap-flow-pro.base44.app/functions/portalBook"
   },
-  "season": "snow"
+  "season": "snow",
+  "portal": {
+    "installments_min_total": 0
+  },
+  "terms": {
+    "url": "",
+    "version": "",
+    "required": false
+  }
 }
