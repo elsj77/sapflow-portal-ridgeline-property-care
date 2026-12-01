@@ -153,6 +153,8 @@
 
   var CONFIG_URL = "config.json";
   var cfg = null;
+  // The tenant's own billing currency, as read from their SAP by the gate.
+  var activeCurrency = "";
 
   function show(id) {
     ["state-checking", "state-closed", "state-ready"].forEach(function (s) {
@@ -244,8 +246,20 @@
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
   }
+  // The money symbol belongs to the tenant, not to us: CAD and USD both print "$", but a
+  // UK or EU tenant does not. The gate tells us the tenant's own currency (read from their
+  // SAP); "$" stays the last-resort glyph so nothing that renders today changes.
+  function currencySymbol() {
+    var t = (cfg && cfg.tenant) || {};
+    var code = String(activeCurrency || t.currency || "").toUpperCase();
+    var map = { USD: "$", CAD: "$", AUD: "$", NZD: "$", GBP: "\u00a3", EUR: "\u20ac", JPY: "\u00a5", INR: "\u20b9", BRL: "R$", MXN: "MX$", SGD: "S$", ZAR: "R" };
+    if (map[code]) return map[code];
+    if (t.currency_symbol) return String(t.currency_symbol);
+    if (code) return code + " ";
+    return "$";
+  }
   function money(n) {
-    return (n === null || n === undefined || isNaN(Number(n))) ? "" : "$" + Number(n).toFixed(2);
+    return (n === null || n === undefined || isNaN(Number(n))) ? "" : currencySymbol() + Number(n).toFixed(2);
   }
 
   // Everything rendered here came from the gate, and the gate only returns it
@@ -312,9 +326,15 @@
                 'figures from our system and are the ones that apply.</div>';
       }
 
+      // The tax name is the TENANT'S, not ours. The gate reads it from that tenant's own
+      // SAP (GST in BC, HST in Ontario, sales tax in the US). Falling back to the neutral
+      // word "Tax" is honest; printing "GST" for everyone was not.
+      var taxLbl = (d.tax_label && String(d.tax_label).trim()) ||
+                   ((cfg && cfg.tenant && cfg.tenant.tax_label) ? String(cfg.tenant.tax_label).trim() : '') ||
+                   'Tax';
       var totals = '<div class="totals">';
       if (d.subtotal != null) totals += '<div><span class="lbl">Subtotal</span><span>' + money(d.subtotal) + "</span></div>";
-      if (d.tax != null) totals += '<div><span class="lbl">GST</span><span>' + money(d.tax) + "</span></div>";
+      if (d.tax != null) totals += '<div><span class="lbl">' + esc(taxLbl) + '</span><span>' + money(d.tax) + "</span></div>";
       if (d.total != null) totals += '<div class="grand"><span>Total</span><span>' + money(d.total) + "</span></div>";
       totals += "</div>";
       html += totals;
@@ -710,12 +730,22 @@
           : "This company invoices renewals, so payment is arranged directly with the office.");
         return;
       }
+      // A charge is only ever posted in the tenant's own currency. If we could not confirm
+      // it, nothing is sent: a wrong currency on a real charge is worse than the office
+      // taking the payment directly.
+      var chargeCurrency = String(
+        d.currency || activeCurrency || ((cfg && cfg.tenant && cfg.tenant.currency) || "")
+      ).toUpperCase();
+      if (!chargeCurrency) {
+        out.textContent = "Nothing was charged. We could not confirm this account's billing currency, so the office will take payment directly.";
+        return;
+      }
       fetch(g2.pay_url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tenant_slug: g2.tenant, action: "charge", payment_assertion: d.payment_assertion,
-          amount: String(Number(d.total).toFixed(2)), currency: "CAD",
+          amount: String(Number(d.total).toFixed(2)), currency: chargeCurrency,
           reference: "renewal-" + (d.estimate_number || "")
         })
       }).then(function (r) { return r.json(); }).then(function (c) {
@@ -756,6 +786,10 @@
                     decision.mode === "read_only" ? "A balance is outstanding" : "This portal is closed");
         return;
       }
+      // The tenant's own currency, read from their SAP by the gate. Every charge below is
+      // posted in this currency; when it is absent we refuse to charge rather than send
+      // somebody else's currency to the processor.
+      activeCurrency = String(decision.currency || "").toUpperCase();
       // Only past this point may customer data be requested.
       renderQuote(decision);
     });
